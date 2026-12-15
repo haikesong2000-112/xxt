@@ -17,18 +17,21 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: 安装 Android 命令行工具
-        uses: android-actions/setup-android@v3
-
-      - name: 接受许可并装 Android 34
-        run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null
-
       - name: 解压工程压缩包
         run: |
           unzip -o xuexitong_apk_project.zip -d src
           ls -R src/apk_project | head -40
+
+      - name: 接受许可并安装 Android 34 平台
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          echo "SDK=$SDK"
+          SDKMGR=$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1)
+          echo "sdkmanager=$SDKMGR"
+          test -x "$SDKMGR"
+          yes | "$SDKMGR" --sdk_root="$SDK" --licenses > /dev/null 2>&1 || true
+          "$SDKMGR" --sdk_root="$SDK" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
+          ls "$SDK/platforms" "$SDK/build-tools"
 
       - name: 安装 Gradle 8.5
         uses: gradle/actions/setup-gradle@v4
