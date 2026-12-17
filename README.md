@@ -1,28 +1,48 @@
-# 学习通作业助手（xxt）
+# 作业助手（xxt）· 学习通 / 雨课堂
 
 [![Build APK from zip](https://github.com/haikesong2000-112/xxt/actions/workflows/build-from-zip.yml/badge.svg)](https://github.com/haikesong2000-112/xxt/actions/workflows/build-from-zip.yml)
 
-一个只读的「学习通 / 超星」作业扫描 + AI 讲解安卓小工具：原生 Java + 系统 WebView，**零第三方依赖、无广告、无统计 SDK**。
-本仓库同时附带另一个独立小项目「日本語マスター」（`jpmaster_apk_project.zip`），与学习通无关。
+一个只读的「学习通 / 超星」+「雨课堂」作业扫描 + AI 讲解安卓小工具：原生 Java + 系统 WebView，**零第三方依赖、无广告、无统计 SDK**。
+本仓库同时附带另一个独立小项目「日本語マスター」（`jpmaster_apk_project.zip`），与学习通 / 雨课堂无关。
 
 ## 直接下载
 
 - 到 [Releases · apk-latest](https://github.com/haikesong2000-112/xxt/releases/tag/apk-latest) 下载最新自动构建的 APK（`xuexitong-debug.apk`）。
 - 或到 Actions 最近一次成功运行的 Artifacts 下载 `xuexitong-apk`。
-- 包名 `org.local.xxt`，最低 Android 5.0（**建议 Android 6.0+**：加密保存密码 / API Key / 自动登录需要系统 Keystore AES），权限仅 `INTERNET`、`ACCESS_NETWORK_STATE`，体积约 190 KB。
+- 应用名「作业助手」，包名 `org.local.xxt`，最低 Android 5.0（**建议 Android 6.0+**：加密保存密码 / API Key / 自动登录需要系统 Keystore AES），权限仅 `INTERNET`、`ACCESS_NETWORK_STATE`，体积约 210 KB。
 
 > 默认 CI 产物为 debug 签名；不同次构建签名可能不同，更新前请先卸载旧版，或按下文配置固定签名 Secrets。
 
 ## 功能
 
+**两个平台可一键切换（学习通 / 雨课堂），AI 设置、历史记录、错题本、主题在两个平台间共享。**
+
+### 学习通（超星）
 - 使用学习通官方登录接口在本机完成登录；读取本人课程与作业列表（**只读**：不提交作业、不签到、不刷课，请求间隔 1.2 秒）。
 - 作业状态总览：待交 / 已过期 / 待批阅 / 待互评 / 已完成；**统计卡片可直接点击筛选**，支持导出 CSV。
-- 提取作业内容：题目文字 + 图片下载到本地，生成可离线查看的 `index.html` 与 zip；支持系统打印导出 PDF。
+
+### 雨课堂（含荷塘 / 长江 / 黄河分区）
+- **四种区域可选**：雨课堂（www.yuketang.cn）、荷塘雨课堂（pro.yuketang.cn）、长江雨课堂、黄河雨课堂（各区域会话互不通用）。
+- 应用内打开雨课堂官方网页登录页（微信扫码 / 手机登录），登录成功后自动读取 `sessionid` 并校验；也支持在「高级」里手动粘贴 `sessionid` / 整段 Cookie。
+- 扫描所选课程章节里 `leaf_type=6` 的习题 / 作业：显示已完成 / 未作答 / 已截止（截止时间以平台 `score_deadline` 为准），**只读**：不提交答案、不签到、不做任何写操作，请求间隔 0.8 秒。
+- 提取习题题面：题干、选项、我的答案 / 已揭示的正确答案、图片下载到本地，生成与学习通一致的离线详情页与 zip；题目含雨课堂加密字体时自动下载字体并内嵌渲染（页面显示正常）。
+- 提取后的详情页复用全部 AI 能力（AI 讲解、举一反三、乱序再测、重新排版、知识点总结、错题本、历史记录、导出 PDF）。
+
+### 通用
+- 提取作业 / 习题内容：题目文字 + 图片下载到本地，生成可离线查看的 `index.html` 与 zip；支持系统打印导出 PDF。
 - AI 能力（自备任意 OpenAI 兼容接口的 API Key）：
   - AI 讲解（三档详细度）、举一反三、知识点总结、拍照搜题、错题本
   - 乱序再测（选择题答题卡）、图片转文字重新排版
   - 自带迷你 Markdown + LaTeX 渲染器（离线可用）
-- 主题：跟随系统 / 浅色 / 深色；提取与搜题历史记录。
+- 主题：跟随系统 / 浅色 / 深色；提取与搜题历史记录；扫描结果按平台分别缓存。
+
+## v1.2.0 更新（新增雨课堂）
+
+- **新增雨课堂只读核心 `Yuketang.java`**：课程列表 → 课程进度（优先新版 `c27/online_courseware/.../course/progress`，失败自动回退 `mooc-api/.../course/chapter`）→ `leaf_type=6` 习题 → `leaf_info` 取 `leaf_type_id` → `get_exercise_list` 取题面，解析单选 / 多选 / 判断 / 填空 / 简答等题型，统一转换成与学习通相同的题目结构，直接复用 `detail.js` 的全部 AI 与复习功能。
+- **应用内雨课堂登录 `YktLoginActivity.java`**：WebView 打开对应区域官方 `/web` 页面，自动检测 `sessionid` Cookie 并返回；不采集账号密码、不注入脚本；会话经 `/api/v3/user/basic-info` 校验后仍用 Android Keystore AES-256-GCM 加密存储（独立 `xxt_ykt` SharedPreferences），退出登录即清除。
+- **雨课堂加密字体处理**：题面 HTML 中的 `xuetangx-com-encrypted-font` 转为 `ykt-enc` 并在详情页 `@font-face` 引入下载到 `images/` 的字体文件；离线可正常显示；纯文本题干会标注加密字体提示，避免 AI 误读。
+- **UI 多平台化**：应用更名「作业助手」；顶部新增学习通 / 雨课堂分段切换（雨课堂为绿色主题强调色）；雨课堂登录卡含区域选择、官方网页登录按钮与手动 Sessionid 高级入口；保留全部 AI 设置 / 回忆 / 错题本。
+- 工作流未变：**每次更新推送到 `main` 会自动重新打包、编译并更新 Release `apk-latest` 的 APK**。
 
 ## v1.1.0 更新（安全加固、勘误与 UI 优化）
 
@@ -56,8 +76,8 @@
 
 | 路径 | 说明 |
 |---|---|
-| `xuexitong_apk_project.zip` | 学习通作业助手完整工程（源码、资源、说明、CI 模板） |
-| `jpmaster_apk_project.zip` | 日本語マスター（独立日语学习 App，与学习通无关） |
+| `xuexitong_apk_project.zip` | 作业助手完整工程（学习通 + 雨课堂，源码、资源、说明、CI 模板） |
+| `jpmaster_apk_project.zip` | 日本語マスター（独立日语学习 App，与学习通 / 雨课堂无关） |
 | `.github/workflows/build-from-zip.yml` | 解压 `xuexitong_apk_project.zip` → 编译 APK → 上传 Artifact → 发布到 Release `apk-latest` |
 | `README.md` / `LICENSE` | 项目说明与 MIT 许可证 |
 
@@ -66,9 +86,11 @@
 ```
 apk_project/
 ├── app/src/main/java/org/local/xxt/
-│   ├── Chaoxing.java      核心：登录 / 课程 / 作业扫描 / 提取 / AI / 错题本
-│   ├── SecretVault.java   敏感信息加密（Android Keystore AES-256-GCM）
-│   └── MainActivity.java  WebView + JS 桥（已加固）
+│   ├── Chaoxing.java       学习通核心：登录 / 课程 / 作业扫描 / 提取（同时提供 AI / 历史 / 错题本 / 主题）
+│   ├── Yuketang.java       雨课堂核心：四区域会话 / 课程进度 / 习题扫描 / 题面提取 / 加密字体
+│   ├── YktLoginActivity.java 雨课堂官方网页登录页（WebView，自动捕获 sessionid）
+│   ├── SecretVault.java    敏感信息加密（Android Keystore AES-256-GCM）
+│   └── MainActivity.java   WebView + JS 桥（已加固，/api/yt/* 路由到雨课堂）
 ├── app/src/main/assets/   ui.html、detail.js
 ├── app/src/main/AndroidManifest.xml
 ├── build.gradle / settings.gradle / gradle.properties
@@ -113,16 +135,21 @@ README_APK.md              完整使用与实现说明（含各功能细节）
 
 ## 隐私与安全说明
 
-- 所有请求只发往 `chaoxing.com` 相关域名（登录 / 课程 / 作业 / 图片）以及你自己在 AI 设置里填写的服务商地址；**无任何第三方统计、广告或上报**。
-- 学习通密码、AI API Key、会话 Cookie 在本机用 Android Keystore 加密后存储，密钥不可导出；卸载应用后旧密文即失效。退出登录会清除账号密码与会话；AI 设置里可覆盖 / 清空 Key。
-- `Android/data/org.local.xxt/files/` 下的提取页面、图片、CSV 会在卸载应用时被系统删除。
-- 学习通登录加密参数来自网页端登录逻辑（AES-128-CBC）；平台改版可能导致功能失效，请勿高频请求。
+- 所有请求只发往 `chaoxing.com` 相关域名（学习通登录 / 课程 / 作业 / 图片）、`yuketang.cn` 相关域名（雨课堂网页登录 / 课程 / 习题 / 字体 / 图片）以及你自己在 AI 设置里填写的服务商地址；**无任何第三方统计、广告或上报**。
+- 学习通密码、AI API Key、学习通与雨课堂会话 Cookie 均在本机用 Android Keystore 加密后存储，密钥不可导出；卸载应用后旧密文即失效。退出登录会清除对应平台的账号密码 / 会话；AI 设置里可覆盖 / 清空 Key。
+- 雨课堂登录通过应用内官方网页完成，不采集账号密码、不注入脚本；也可手动粘贴 `sessionid`（只保存在本机并加密）。
+- `Android/data/org.local.xxt/files/` 下的提取页面、图片、字体、CSV 会在卸载应用时被系统删除。
+- 学习通登录加密参数来自网页端登录逻辑（AES-128-CBC）；雨课堂使用网页端公开接口。两者均非官方 API，平台改版可能导致功能失效，请勿高频请求。
 
 ## 免责声明
 
-- 本项目**只读**查询学习通作业列表与内容，不提交作业、不签到、不刷课；与超星 / 学习通官方无任何关联。
+- 本项目**只读**查询学习通与雨课堂的课程 / 作业 / 习题列表与已发布题面，不提交答案、不签到、不刷课；与超星 / 学习通、雨课堂 / 学堂在线官方均无任何关联。
 - 仅供个人学习、复习与技术交流（例如 Android WebView + AI 接口集成示例）；请遵守所在学校规定与平台用户协议，**不要**用于代写作业、考试作弊或其他违规用途。
 - AI 生成内容可能出错，请自行核对。使用本工具导致的账号风控、限制或其他后果由使用者自行承担。
+
+## 更新约定
+
+每次修改软件源码时，同步更新 GitHub 仓库 `haikesong2000-112/xxt`（重新打包 `xuexitong_apk_project.zip`、更新文档并推送到 `main`），由 Actions 自动重新编译并更新 Release `apk-latest` 与桌面交付目录。
 
 ## 许可证
 
