@@ -1,13 +1,26 @@
-name: build-apk-from-zip
+name: Build APK from zip
 
 on:
   push:
     branches: [main, master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      XXT_STORE_PASS: ${{ secrets.XXT_STORE_PASS }}
+      XXT_KEY_ALIAS: ${{ secrets.XXT_KEY_ALIAS }}
+      XXT_KEY_PASS: ${{ secrets.XXT_KEY_PASS }}
+      XXT_VERSION_CODE: ${{ github.run_number }}
+
     steps:
       - uses: actions/checkout@v4
 
@@ -20,7 +33,20 @@ jobs:
       - name: 解压工程压缩包
         run: |
           unzip -o xuexitong_apk_project.zip -d src
-          ls -R src/apk_project | head -40
+          test -f src/apk_project/settings.gradle
+          ls src/apk_project
+
+      - name: 可选：从 Secrets 还原固定签名 keystore（不配置则用临时 debug 签名）
+        env:
+          KS_B64: ${{ secrets.XXT_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/xxt.keystore"
+            echo "XXT_KEYSTORE=$RUNNER_TEMP/xxt.keystore" >> "$GITHUB_ENV"
+            echo "已使用 Secrets 中的固定签名 keystore"
+          else
+            echo "未配置 XXT_KEYSTORE_B64，本次使用默认 debug 签名（升级安装前需先卸载旧版）"
+          fi
 
       - name: 接受许可并安装 Android 34 平台
         run: |
@@ -28,7 +54,6 @@ jobs:
           echo "SDK=$SDK"
           SDKMGR=$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -n 1)
           echo "sdkmanager=$SDKMGR"
-          test -x "$SDKMGR"
           yes | "$SDKMGR" --sdk_root="$SDK" --licenses > /dev/null 2>&1 || true
           "$SDKMGR" --sdk_root="$SDK" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
           ls "$SDK/platforms" "$SDK/build-tools"
@@ -42,9 +67,31 @@ jobs:
         working-directory: src/apk_project
         run: gradle assembleDebug --no-daemon --stacktrace
 
-      - name: 上传 APK
+      - name: 校验并打印签名指纹
+        run: |
+          APK=$(ls src/apk_project/app/build/outputs/apk/debug/*.apk | head -1)
+          echo "APK=$APK"
+          keytool -list -printcert -jarfile "$APK" | head -24 || true
+          sha256sum "$APK"
+
+      - name: 上传 Artifact
         uses: actions/upload-artifact@v4
         with:
           name: xuexitong-apk
           path: src/apk_project/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: 发布到 Release（apk-latest）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls src/apk_project/app/build/outputs/apk/debug/*.apk | head -1)
+          cp "$APK" xuexitong-debug.apk
+          if gh release view apk-latest >/dev/null 2>&1; then
+            gh release upload apk-latest xuexitong-debug.apk --clobber
+          else
+            gh release create apk-latest xuexitong-debug.apk \
+              --title "学习通作业助手 · 自动构建 APK" \
+              --notes "由 main 分支最新提交自动构建的 debug APK（建议 Android 6.0+）。只读查询，零第三方依赖。" \
+              --target "$GITHUB_SHA"
+          fi
