@@ -2,14 +2,14 @@
 
 [![Build APK from zip](https://github.com/haikesong2000-112/xxt/actions/workflows/build-from-zip.yml/badge.svg)](https://github.com/haikesong2000-112/xxt/actions/workflows/build-from-zip.yml)
 
-一个只读的「学习通 / 超星」+「雨课堂」作业扫描 + AI 讲解安卓小工具：原生 Java + 系统 WebView，**零第三方依赖、无广告、无统计 SDK**。
+一个面向「学习通 / 超星」与「雨课堂」的课程 / 作业辅助安卓应用：原生 Java + 系统 WebView，内置作业扫描、AI 讲解、课件中心与 AI 历史，并集成开源项目 **OCS 网课助手**（刷课）。无广告、无统计 SDK。
 本仓库同时附带另一个独立小项目「日本語マスター」（`jpmaster_apk_project.zip`），与学习通 / 雨课堂无关。
 
 ## 直接下载
 
 - 到 [Releases · apk-latest](https://github.com/haikesong2000-112/xxt/releases/tag/apk-latest) 下载最新自动构建的 APK（`xuexitong-debug.apk`）。
 - 或到 Actions 最近一次成功运行的 Artifacts 下载 `xuexitong-apk`。
-- 应用名「作业助手」，包名 `org.local.xxt`，最低 Android 5.0（**建议 Android 6.0+**：加密保存密码 / API Key / 自动登录需要系统 Keystore AES），权限仅 `INTERNET`、`ACCESS_NETWORK_STATE`，体积约 210 KB。
+- 应用名「作业助手」，包名 `org.local.xxt`，最低 Android 5.0（**建议 Android 6.0+**：加密保存密码 / API Key / 自动登录需要系统 Keystore AES），权限仅 `INTERNET`、`ACCESS_NETWORK_STATE`，体积约 1.3 MB（含内嵌 OCS 脚本）。
 
 > 默认 CI 产物为 debug 签名；不同次构建签名可能不同，更新前请先卸载旧版，或按下文配置固定签名 Secrets。
 
@@ -18,15 +18,20 @@
 **两个平台可一键切换（学习通 / 雨课堂），AI 设置、历史记录、错题本、主题在两个平台间共享。**
 
 ### 学习通（超星）
-- 使用学习通官方登录接口在本机完成登录；读取本人课程与作业列表（**只读**：不提交作业、不签到、不刷课，请求间隔 1.2 秒）。
+- 使用学习通官方登录接口在本机完成登录；读取本人课程与作业列表（扫描 / 提取模块只读，不提交作业、不签到；请求间隔 1.2 秒）。
 - 作业状态总览：待交 / 已过期 / 待批阅 / 待互评 / 已完成；**统计卡片可直接点击筛选**，支持导出 CSV。
 
 ### 雨课堂（含荷塘 / 长江 / 黄河分区）
 - **四种区域可选**：雨课堂（www.yuketang.cn）、荷塘雨课堂（pro.yuketang.cn）、长江雨课堂、黄河雨课堂（各区域会话互不通用）。
 - 应用内打开雨课堂官方网页登录页（微信扫码 / 手机登录），登录成功后自动读取 `sessionid` 并校验；也支持在「高级」里手动粘贴 `sessionid` / 整段 Cookie。
-- 扫描所选课程章节里 `leaf_type=6` 的习题 / 作业：显示已完成 / 未作答 / 已截止（截止时间以平台 `score_deadline` 为准），**只读**：不提交答案、不签到、不做任何写操作，请求间隔 0.8 秒。
+- 扫描所选课程章节里 `leaf_type=6` 的习题 / 作业：显示已完成 / 未作答 / 已截止（截止时间以平台 `score_deadline` 为准）；扫描 / 提取模块只读，请求间隔 0.8 秒。
 - 提取习题题面：题干、选项、我的答案 / 已揭示的正确答案、图片下载到本地，生成与学习通一致的离线详情页与 zip；题目含雨课堂加密字体时自动下载字体并内嵌渲染（页面显示正常）。
 - 提取后的详情页复用全部 AI 能力（AI 讲解、举一反三、乱序再测、重新排版、知识点总结、错题本、历史记录、导出 PDF）。
+
+### 刷课（内嵌 OCS 网课助手）
+- 工具宫格「**刷课 OCS**」打开内置浏览器，默认进入当前平台（学习通 / 雨课堂），并自动带上本应用已登录的 Cookie；顶部「平台」可切换：学习通（超星）、雨课堂、知到智慧树、中国大学 MOOC、职教云 / 智慧职教。
+- 内嵌开源项目 [ocsjs/ocsjs](https://github.com/ocsjs/ocsjs) 的官方用户脚本 `ocs.user.js`（v5.10.7，MIT License，未修改），通过自研 `ocs_shim.js` 提供油猴 / 脚本猫 GM_* 兼容层，并在所有 frame 的 document-start 注入（旧 WebView 自动降级为主 frame 注入）。
+- `GM_xmlhttpRequest` 经原生桥转发并自动携带 WebView Cookie，不受 CORS 限制；OCS 的自动播放、答题、提交等行为由脚本自行执行，属第三方脚本功能。
 
 ### 通用
 - 提取作业 / 习题内容：题目文字 + 图片下载到本地，生成可离线查看的 `index.html` 与 zip；支持系统打印导出 PDF。
@@ -35,6 +40,16 @@
   - 乱序再测（选择题答题卡）、图片转文字重新排版
   - 自带迷你 Markdown + LaTeX 渲染器（离线可用）
 - 主题：跟随系统 / 浅色 / 深色；提取与搜题历史记录；扫描结果按平台分别缓存。
+
+## v1.4.0 更新（接入 OCS 刷课 + 条约文案调整）
+
+- **新增刷课功能**：工具宫格新增「刷课 OCS」，`OcsActivity` 内嵌开源项目 [ocsjs/ocsjs](https://github.com/ocsjs/ocsjs) 的 `ocs.user.js`（v5.10.7，MIT，未修改），并配套 `ocs_shim.js`（GM_getValue / GM_setValue / GM_getTab / GM_saveTab / GM_notification / GM_xmlhttpRequest / GM_addValueChangeListener 等接口兼容层）。
+- **注入方式**：优先使用 `androidx.webkit` 的 `WebViewCompat.addDocumentStartJavaScript` 在 document-start、所有 frame 注入（需要支持该特性的系统 WebView）；不支持时自动降级为 `onPageStarted/onPageFinished` 的 `evaluateJavascript` 注入。
+- **原生网络桥**：OCS 的 `GM_xmlhttpRequest` 经 `OcsActivity.OcsBridge` 用 `HttpURLConnection` 转发，自动附带 `CookieManager` 中对应 URL 的 Cookie；响应通过 `postMessage` 分发到所有 frame。该桥只暴露 `ocsHttp` / `ocsToast`，不暴露主界面的核心 `Android` 桥。
+- **会话复用**：从学习通 / 雨课堂进入刷课时，自动把本应用已保存的会话 Cookie 写入 OCS WebView；也可在 OCS 页面内自行登录（如智慧树、中国大学 MOOC）。
+- **修复**：主 WebView 补齐 `onJsAlert / onJsConfirm / onJsPrompt` 原生对话框，页面里 `confirm()` 不再直接返回 false（清空历史 / 错题本等确认按钮恢复可用）。
+- **软件条约 / 文案调整**：移除界面底部「不提交作业、不签到、不刷课」及「只读」表述；核心扫描 / 提取模块仍为只读，OCS 刷课由第三方脚本执行，可能自动播放、答题、提交，使用风险与合规责任由使用者自行承担。
+- 新增 `OcsActivity.java`、`assets/ocs.user.js`、`assets/ocs_shim.js`、`assets/ocs.LICENSE.txt`；`app/build.gradle` 新增 `androidx.webkit:webkit:1.11.0`；版本号 `1.4.0`。
 
 ## v1.3.0 更新（课件抓取 + 课件 AI + AI 历史缓存）
 
@@ -98,9 +113,10 @@ apk_project/
 │   ├── Chaoxing.java       学习通核心：登录 / 课程 / 作业扫描 / 提取（同时提供 AI / 历史 / 错题本 / 主题）
 │   ├── Yuketang.java       雨课堂核心：四区域会话 / 课程进度 / 习题扫描 / 题面提取 / 加密字体
 │   ├── YktLoginActivity.java 雨课堂官方网页登录页（WebView，自动捕获 sessionid）
+│   ├── OcsActivity.java    刷课：内嵌 OCS 网课助手（document-start 注入 + GM_* 兼容层 + 原生网络桥）
 │   ├── SecretVault.java    敏感信息加密（Android Keystore AES-256-GCM）
-│   └── MainActivity.java   WebView + JS 桥（已加固，/api/yt/* 路由到雨课堂）
-├── app/src/main/assets/   ui.html、detail.js
+│   └── MainActivity.java   WebView + JS 桥（已加固，/api/yt/* 路由到雨课堂，/api/cw/* 路由到课件）
+├── app/src/main/assets/   ui.html、detail.js、ocs.user.js、ocs_shim.js、ocs.LICENSE.txt
 ├── app/src/main/AndroidManifest.xml
 ├── build.gradle / settings.gradle / gradle.properties
 ├── ci/build-from-zip.yml  ← 与仓库根目录工作流相同
@@ -144,17 +160,19 @@ README_APK.md              完整使用与实现说明（含各功能细节）
 
 ## 隐私与安全说明
 
-- 所有请求只发往 `chaoxing.com` 相关域名（学习通登录 / 课程 / 作业 / 图片）、`yuketang.cn` 相关域名（雨课堂网页登录 / 课程 / 习题 / 字体 / 图片）以及你自己在 AI 设置里填写的服务商地址；**无任何第三方统计、广告或上报**。
+- 核心扫描 / 提取模块的请求只发往 `chaoxing.com` 相关域名、`yuketang.cn` 相关域名以及你自己在 AI 设置里填写的服务商地址；**无任何第三方统计、广告或上报**。
+- 使用「刷课 OCS」时，OCS 脚本会在平台页面内运行，并可能按其配置请求 OCS 作者声明的服务（如 ocsjs.com、enncy.cn、icodef.com、zerrorai.com 等，详见脚本 `@connect`）以及你在脚本内设置的题库 / AI 服务；这些请求由 OCS 脚本发起，与本应用核心模块无关。
 - 学习通密码、AI API Key、学习通与雨课堂会话 Cookie 均在本机用 Android Keystore 加密后存储，密钥不可导出；卸载应用后旧密文即失效。退出登录会清除对应平台的账号密码 / 会话；AI 设置里可覆盖 / 清空 Key。
-- 雨课堂登录通过应用内官方网页完成，不采集账号密码、不注入脚本；也可手动粘贴 `sessionid`（只保存在本机并加密）。
+- 雨课堂登录通过应用内官方网页完成，不采集账号密码；也可手动粘贴 `sessionid`（只保存在本机并加密）。
 - `Android/data/org.local.xxt/files/` 下的提取页面、图片、字体、CSV 会在卸载应用时被系统删除。
 - 学习通登录加密参数来自网页端登录逻辑（AES-128-CBC）；雨课堂使用网页端公开接口。两者均非官方 API，平台改版可能导致功能失效，请勿高频请求。
 
 ## 免责声明
 
-- 本项目**只读**查询学习通与雨课堂的课程 / 作业 / 习题列表与已发布题面，不提交答案、不签到、不刷课；与超星 / 学习通、雨课堂 / 学堂在线官方均无任何关联。
-- 仅供个人学习、复习与技术交流（例如 Android WebView + AI 接口集成示例）；请遵守所在学校规定与平台用户协议，**不要**用于代写作业、考试作弊或其他违规用途。
-- AI 生成内容可能出错，请自行核对。使用本工具导致的账号风控、限制或其他后果由使用者自行承担。
+- 本应用与超星 / 学习通、雨课堂 / 学堂在线、智慧树、中国大学 MOOC、职教云等平台官方均无任何关联。
+- 核心作业扫描与提取模块只读查询平台课程 / 作业 / 习题列表与已发布题面；**「刷课 OCS」功能内嵌的是第三方开源脚本 [ocsjs/ocsjs](https://github.com/ocsjs/ocsjs)（MIT License，版权归 enncy 所有），它会在平台页面上自动执行播放、答题、提交等操作，并非本应用核心模块的行为**。是否使用由你自行决定，使用前请确认不违反所在学校规定与平台用户协议。
+- 仅供个人学习、复习与技术交流；请勿将本工具用于考试作弊、代写作业、刷分或其他违规用途。
+- AI 生成内容可能出错，请自行核对。使用本工具（包括 OCS 刷课）导致的账号风控、限制、成绩作废或其他后果均由使用者自行承担。
 
 ## 更新约定
 
