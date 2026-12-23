@@ -41,6 +41,13 @@
   - 自带迷你 Markdown + LaTeX 渲染器（离线可用）
 - 主题：跟随系统 / 浅色 / 深色；提取与搜题历史记录；扫描结果按平台分别缓存。
 
+## v1.4.1 更新（固定签名）
+
+- **修复每次构建签名不一致的问题**：此前 GitHub Actions 每次都用临时 debug keystore 签名，导致 v1.1 ~ v1.4.0 各版本签名不同、无法直接覆盖安装。现已在仓库 Secrets 配置固定签名（`XXT_KEYSTORE_B64` / `XXT_STORE_PASS` / `XXT_KEY_ALIAS` / `XXT_KEY_PASS`），云端构建与本地构建使用同一把密钥，之后所有新版本签名保持一致，可直接覆盖安装。
+- 固定证书 SHA-256 指纹：`CD:90:4F:B8:E5:21:05:8C:4C:96:5B:1A:88:60:94:3A:2E:7E:83:E6:8F:A5:80:65:B0:DC:30:E3:82:03:77:E4`（keystore 只保存在构建机私有目录与本仓库 Secrets，不随源码分发）。
+- ⚠️ 由于 v1.4.0 及更早版本使用的是旧签名，**从旧版升级到 v1.4.1 需要先卸载一次旧版**；从 v1.4.1 起后续版本可直接覆盖升级。
+- 本地使用同一把密钥编译：`C:\Users\jhc03\.codebuddy\xxt-signing\build-local.ps1`（读取同目录 `signing.properties`，勿提交到仓库或网盘）。
+
 ## v1.4.0 更新（接入 OCS 刷课 + 条约文案调整）
 
 - **新增刷课功能**：工具宫格新增「刷课 OCS」，`OcsActivity` 内嵌开源项目 [ocsjs/ocsjs](https://github.com/ocsjs/ocsjs) 的 `ocs.user.js`（v5.10.7，MIT，未修改），并配套 `ocs_shim.js`（GM_getValue / GM_setValue / GM_getTab / GM_saveTab / GM_notification / GM_xmlhttpRequest / GM_addValueChangeListener 等接口兼容层）。
