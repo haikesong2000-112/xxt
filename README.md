@@ -41,6 +41,21 @@
   - 自带迷你 Markdown + LaTeX 渲染器（离线可用）
 - 主题：跟随系统 / 浅色 / 深色；提取与搜题历史记录；扫描结果按平台分别缓存。
 
+## v1.5.0 更新（多窗口架构 + 各模块历史回溯 + OCS 圆形悬浮窗与后台保活）
+
+- **多界面架构**：首页（`MainActivity`）只做平台切换、登录状态、模块入口与「最近操作」；每个功能模块拥有独立 Activity 窗口（`ScanActivity` / `CoursewareActivity` / `AiSettingsActivity` / `ShotActivity` / `AiHistoryActivity` / `ExtractHistoryActivity` / `WrongBookActivity`），共用 `BaseWebActivity` 与 `AppCore` 单例核心，各窗口之间不互相覆盖状态，关闭模块后重新打开可继续。
+- **模块操作历史（除 OCS 外每个模块都有）**：新增 `ModuleHistory`（`/api/mh/*`，存储在 `xxt_mh` SharedPreferences），自动保存每次操作内容并支持在模块顶部「历史记录」中浏览、恢复、删除、清空：
+  - 作业扫描：每次扫描完成自动保存完整结果（即使窗口已关闭，后台任务完成后也会写入），可一键恢复任意一次扫描；若扫描仍在后台运行，重新打开窗口会自动续接进度。
+  - 课件中心：保存每次下载的课件与 AI 生成结果（本节课总结 / 提炼例题 / 出例题），打开模块自动恢复上次结果，可直接重新打开课件或查看 AI 内容。
+  - AI 设置：每次保存自动生成设置快照（不含 API Key），可一键恢复当时的模型 / Base URL / 提示词 / 详细度等。
+  - 拍照搜题：每次解答保存缩略图 + 提示词 + 结果，可回溯查看或继续使用上次图片。
+  - 错题本：后端在加入 / 删除 / 清空时自动保存错题快照，可在历史里恢复到任意一次状态（新增 `/api/wrongbook/replace`）。
+  - AI 历史 / 提取历史本身即历史模块。
+- **OCS 刷课改为圆形悬浮窗**：新增 `OcsFloatService`（前台服务），在其他应用或本应用任意窗口之上显示可拖动圆形按钮「OCS」；点一下展开 / 最小化 OCS 面板，面板内含运行 OCSJS 的 WebView，最小化时保留 2×2 透明窗口让 OCS 继续运行；面板顶部有「— 最小化」「× 停止」。未授予悬浮窗权限时自动回退到全屏 `OcsActivity`。
+- **刷课持续运行机制**：前台服务 + 常驻通知（低重要性，带「停止刷课」动作，Android 14 使用 `specialUse` 前台服务类型）、`START_STICKY` 自动重建、`onTaskRemoved` 不停止、`PARTIAL_WAKE_LOCK` 保持 CPU 运行；启动前依次引导授予悬浮窗权限、通知权限，并提示允许忽略电池优化。OCS 的 `GM_xmlhttpRequest` 经原生桥转发，不受 WebView 后台节流与 CORS 限制。
+- 新增权限：`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`SYSTEM_ALERT_WINDOW`、`POST_NOTIFICATIONS`、`WAKE_LOCK`、`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`。
+- 版本号 `1.5.0`（本地默认 versionCode 8），证书指纹保持不变（固定签名）。
+
 ## v1.4.1 更新（固定签名）
 
 - **修复每次构建签名不一致的问题**：此前 GitHub Actions 每次都用临时 debug keystore 签名，导致 v1.1 ~ v1.4.0 各版本签名不同、无法直接覆盖安装。现已在仓库 Secrets 配置固定签名（`XXT_KEYSTORE_B64` / `XXT_STORE_PASS` / `XXT_KEY_ALIAS` / `XXT_KEY_PASS`），云端构建与本地构建使用同一把密钥，之后所有新版本签名保持一致，可直接覆盖安装。
