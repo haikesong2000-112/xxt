@@ -2,14 +2,18 @@
 
 [![Build APK from zip](https://github.com/haikesong2000-112/xxt/actions/workflows/build-from-zip.yml/badge.svg)](https://github.com/haikesong2000-112/xxt/actions/workflows/build-from-zip.yml)
 
-一个面向「学习通 / 超星」与「雨课堂」的课程 / 作业辅助安卓应用：原生 Java + 系统 WebView，内置作业扫描、AI 讲解、课件中心与 AI 历史，并集成开源项目 **OCS 网课助手**（刷课）。无广告、无统计 SDK。
+一个面向「学习通 / 超星」与「雨课堂」的课程 / 作业辅助安卓应用：原生 Java + 系统 WebView，内置作业扫描、AI 讲解、课件中心、各模块历史回溯与中英文切换，并集成开源项目 **OCS 网课助手**（刷课）。无广告、无统计 SDK。
+
+**依赖与第三方组件**：Android 端仅引入 `androidx.webkit:webkit:1.11.0`（OCS 脚本 document-start 注入）；前端离线内置 `marked`、`DOMPurify`、`highlight.js`、`KaTeX`（位于 `assets/vendor/`，MIT 等开源许可）以及 OCSJS 用户脚本（MIT，见 `assets/ocs.LICENSE.txt`）。核心扫描 / 提取逻辑仍为原生 Java（`HttpURLConnection`、`javax.crypto`、`org.json`）。
+
 本仓库同时附带另一个独立小项目「日本語マスター」（`jpmaster_apk_project.zip`），与学习通 / 雨课堂无关。
 
 ## 直接下载
 
 - 到 [Releases · apk-latest](https://github.com/haikesong2000-112/xxt/releases/tag/apk-latest) 下载最新自动构建的 APK（`xuexitong-debug.apk`）。
 - 或到 Actions 最近一次成功运行的 Artifacts 下载 `xuexitong-apk`。
-- 应用名「作业助手」，包名 `org.local.xxt`，最低 Android 5.0（**建议 Android 6.0+**：加密保存密码 / API Key / 自动登录需要系统 Keystore AES），权限仅 `INTERNET`、`ACCESS_NETWORK_STATE`，体积约 1.3 MB（含内嵌 OCS 脚本）。
+- 应用名「作业助手」，包名 `org.local.xxt`，最低 Android 5.0（**建议 Android 6.0+**：加密保存密码 / API Key / 自动登录需要系统 Keystore AES），体积约 1.4 MB（含内置 Markdown 库、KaTeX 字体与 OCS 脚本）。
+- 权限（共 8 项，以 `AndroidManifest.xml` 为准）：`INTERNET`、`ACCESS_NETWORK_STATE`（联网）；`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_SPECIAL_USE`、`WAKE_LOCK`（OCS 刷课前台服务与保活）；`SYSTEM_ALERT_WINDOW`（圆形悬浮窗）；`POST_NOTIFICATIONS`（前台服务常驻通知，Android 13+）；`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`（引导忽略电池优化）。
 
 > 默认 CI 产物为 debug 签名；不同次构建签名可能不同，更新前请先卸载旧版，或按下文配置固定签名 Secrets。
 
@@ -40,6 +44,17 @@
   - 乱序再测（选择题答题卡）、图片转文字重新排版
   - 自带迷你 Markdown + LaTeX 渲染器（离线可用）
 - 主题：跟随系统 / 浅色 / 深色；提取与搜题历史记录；扫描结果按平台分别缓存。
+
+## v1.6.1 更新（文档与实现对齐、前端拆分、Lint / 资源门禁）
+
+- **文档与 GitHub 信息对齐**：修正 README 顶部「原生 Java、零第三方依赖、权限仅两项」等过时描述，明确列出 `androidx.webkit:webkit:1.11.0`、内置 JS 库（marked / DOMPurify / highlight.js / KaTeX）与 OCSJS；权限列表按 `AndroidManifest.xml` 如实列出 8 项；同步更新仓库描述与 Release 说明，移除「只读查询、零第三方依赖」旧文案；更新仓库结构图（多窗口 / 悬浮窗 / 历史 / 语言 / 测试等文件）。
+- **前端拆分**：`ui.html` 拆为 `ui.html`（约 32 KB 结构）、`ui.css`（样式）、`ui.js`（逻辑），便于维护与语法检查。
+- **模块拆分**：错题本存储与操作（`/api/wrongbook/*`、错题快照历史）从 `Chaoxing.java` 拆到独立的 `WrongBook.java`；`Chaoxing.java` 继续承担学习通核心与 AI 调用，后续可继续按同样方式拆分。
+- **Lint 门禁**：`app/build.gradle` 改为 `lint { abortOnError true }`，修复 `Settings.canDrawOverlays` 与 Keystore `KeyGenParameterSpec` 的 NewApi 问题，`gradle lintDebug` 通过；CI 工作流新增 `gradle lintDebug` 步骤。
+- **前端资源门禁**：新增 `tests/check-assets.js`，校验关键资源存在、JS 语法（`node --check`）、`ui.html` 引用关系与 KaTeX 字体数量；CI 工作流在编译前自动执行。
+- **CI 修正**：修复工作流中乱码步骤名（JDK / Gradle / lint / Release 发布），Release 首次创建时的标题与说明更新为当前功能范围。
+- 版本号 `1.6.1`，证书指纹保持不变（固定签名）。
+- 仍待改进：`Chaoxing.java` 仍偏大（AI 提示词与调用可继续拆出）、`OcsFloatService` 与 `OcsActivity` 仍有少量重复的 HTTP 桥代码、尚无 JVM 单元测试（目前只有 lint + 资源检查两道门禁）；学习通 / 雨课堂为非官方接口，平台改版可能导致失效。
 
 ## v1.6.0 更新（悬浮窗可调尺寸与排版 + 课件登录修复 + Markdown 库 + 提示词优化 + 中英文切换）
 
@@ -141,13 +156,27 @@
 ```
 apk_project/
 ├── app/src/main/java/org/local/xxt/
-│   ├── Chaoxing.java       学习通核心：登录 / 课程 / 作业扫描 / 提取（同时提供 AI / 历史 / 错题本 / 主题）
+│   ├── Chaoxing.java       学习通核心：登录 / 课程 / 作业扫描 / 提取（含 AI 调用、主题/语言设置、历史与 AI 历史路由）
 │   ├── Yuketang.java       雨课堂核心：四区域会话 / 课程进度 / 习题扫描 / 题面提取 / 加密字体
+│   ├── CoursewareXxt.java  学习通课件：章节目录 / 知识卡片 / 文档与视频下载
+│   ├── MediaTools.java     PDF 页面渲染、视频抽帧、课件离线浏览页生成
+│   ├── AppCore.java        应用级单例核心与 /api/* 统一路由（跨窗口共享实例与后台任务）
+│   ├── BaseWebActivity.java 各窗口共享的 WebView 容器、JS 桥与 OCS 悬浮窗权限流程
+│   ├── ModuleActivity.java  功能模块窗口基类；ScanActivity / CoursewareActivity / AiSettingsActivity /
+│   │                        ShotActivity / AiHistoryActivity / ExtractHistoryActivity / WrongBookActivity
+│   ├── OcsActivity.java     刷课全屏模式（未授予悬浮窗权限时的回退）
+│   ├── OcsFloatService.java OCS 圆形悬浮窗 + 前台服务保活 + 可调尺寸/字号面板
+│   ├── AiHistory.java       AI 生成内容缓存与历史（/api/aihist/*）
+│   ├── ModuleHistory.java   各模块操作历史（/api/mh/*）
 │   ├── YktLoginActivity.java 雨课堂官方网页登录页（WebView，自动捕获 sessionid）
-│   ├── OcsActivity.java    刷课：内嵌 OCS 网课助手（document-start 注入 + GM_* 兼容层 + 原生网络桥）
 │   ├── SecretVault.java    敏感信息加密（Android Keystore AES-256-GCM）
-│   └── MainActivity.java   WebView + JS 桥（已加固，/api/yt/* 路由到雨课堂，/api/cw/* 路由到课件）
-├── app/src/main/assets/   ui.html、detail.js、ocs.user.js、ocs_shim.js、ocs.LICENSE.txt
+│   └── MainActivity.java   首页窗口（模块入口 / 登录状态 / 最近操作 / 刷课悬浮窗开关）
+├── app/src/main/assets/
+│   ├── ui.html / ui.css / ui.js   首页与各模块窗口界面（v1.6 起样式与脚本已拆出）
+│   ├── detail.js                  生成的作业详情页脚本（内联进详情页）
+│   ├── mdlib.js / i18n.js         Markdown 统一渲染入口 / 中英文切换
+│   ├── vendor/                    marked、DOMPurify、highlight.js、KaTeX 及字体
+│   └── ocs.user.js / ocs_shim.js / ocs.LICENSE.txt   OCSJS 脚本、GM_* 兼容层与 MIT 许可
 ├── app/src/main/AndroidManifest.xml
 ├── build.gradle / settings.gradle / gradle.properties
 ├── ci/build-from-zip.yml  ← 与仓库根目录工作流相同

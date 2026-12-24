@@ -63,6 +63,14 @@ jobs:
         with:
           gradle-version: '8.5'
 
+      - name: 前端资源检查（node tests/check-assets.js）
+        working-directory: src/apk_project
+        run: node tests/check-assets.js
+
+      - name: 静态检查（lintDebug）
+        working-directory: src/apk_project
+        run: gradle lintDebug --no-daemon
+
       - name: 编译 debug APK
         working-directory: src/apk_project
         run: gradle assembleDebug --no-daemon --stacktrace
@@ -91,7 +99,7 @@ jobs:
             gh release upload apk-latest xuexitong-debug.apk --clobber
           else
             gh release create apk-latest xuexitong-debug.apk \
-              --title "学习通作业助手 · 自动构建 APK" \
-              --notes "由 main 分支最新提交自动构建的 debug APK（建议 Android 6.0+）。只读查询，零第三方依赖。" \
+              --title "作业助手（学习通 + 雨课堂）· 自动构建 APK" \
+              --notes "由 main 分支最新提交自动构建的 debug APK（建议 Android 6.0+）。包含作业扫描、AI 讲解、课件中心、各模块历史回溯、OCS 悬浮刷课、内置 Markdown/KaTeX 与中英文切换；固定签名。详见仓库 README。" \
               --target "$GITHUB_SHA"
           fi
