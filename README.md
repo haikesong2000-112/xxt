@@ -2,7 +2,7 @@
 
 [![Build APK from zip](https://github.com/haikesong2000-112/xxt/actions/workflows/build-from-zip.yml/badge.svg)](https://github.com/haikesong2000-112/xxt/actions/workflows/build-from-zip.yml)
 
-一个面向「学习通 / 超星」与「雨课堂」的课程 / 作业辅助安卓应用：原生 Java + 系统 WebView，内置作业扫描、AI 讲解、课件中心、各模块历史回溯与中英文切换，并集成开源项目 **OCS 网课助手**（刷课）。无广告、无统计 SDK。
+一个面向「学习通 / 超星」与「雨课堂」的课程 / 作业辅助安卓应用：原生 Java + 系统 WebView，内置自动作业扫描、AI 讲解、课件中心、错题本、中英文切换，并集成开源项目 **OCS 网课助手**（刷课）。无广告、无统计 SDK。
 
 **依赖与第三方组件**：Android 端仅引入 `androidx.webkit:webkit:1.11.0`（OCS 脚本 document-start 注入）；前端离线内置 `marked`、`DOMPurify`、`highlight.js`、`KaTeX`（位于 `assets/vendor/`，MIT 等开源许可）以及 OCSJS 用户脚本（MIT，见 `assets/ocs.LICENSE.txt`）。核心扫描 / 提取逻辑仍为原生 Java（`HttpURLConnection`、`javax.crypto`、`org.json`）。
 
@@ -44,6 +44,20 @@
   - 乱序再测（选择题答题卡）、图片转文字重新排版
   - 自带迷你 Markdown + LaTeX 渲染器（离线可用）
 - 主题：跟随系统 / 浅色 / 深色；提取与搜题历史记录；扫描结果按平台分别缓存。
+
+## v1.8.0 更新（自动扫描作业 + 自动读取课件 + 移除全部历史功能）
+
+- **进入软件自动扫描作业并读取课件列表**：首页/模块登录后自动执行一次（每个进程仅一次，`/api/autosync/claim` 控制）：自动拉取课程 → 对默认课程（未结课课程）自动启动扫描 → 自动读取当前/第一门课程的课件列表；无需手动点击「开始扫描作业」或「读取课件列表」（相关按钮已隐藏/移除）。
+- **持久化保存，固定不丢失**：扫描结果由后端任务完成时写入 `CacheStore`（`scan_results_xxt` / `scan_results_ykt`），课件列表按平台+课程写入 `cw_list_<platform>_<course>`，选中课程写入 `cw_selected_<platform>`；重启或切换页面后直接读取本地缓存显示，不会自动重新抓取或丢失。
+- **刷新按键**：首页「刷新（重新扫描作业并读取课件）」、扫描/课件窗口顶部「刷新」均调用 `refreshAllData()`：立即重新拉取课程、强制重新扫描作业并重新读取课件列表；其他模块的刷新仅刷新对应页面数据。
+- **移除全部历史功能与数据**：
+  - 删除模块历史（`ModuleHistory.java`、`/api/mh/*`、各模块「历史记录」按钮/面板、`mhAdd` 等）；
+  - 删除提取历史（`/api/history/*`、历史记录窗口、`ExtractHistoryActivity`）；
+  - 删除 AI 历史（`AiHistory.java`、`/api/aihist/*`、AI 历史窗口、`AiHistoryActivity`；AI 调用不再读写历史缓存，结果由各模块自身持久化）；
+  - 删除首页「最近操作」、课件中心「上次操作」文案及错题本历史快照；
+  - 启动时清理旧版本遗留的历史数据（`xxt_mh`、`xxt` 中的 `history` / `ai_history`）。
+- 首页模块入口精简为：作业扫描、课件中心、AI 设置、拍照搜题、错题本、刷课悬浮窗；英文词典同步移除历史词条并补充自动同步/刷新文案。
+- 版本号 `1.8.0`，证书指纹保持不变（固定签名）。
 
 ## v1.7.0 更新（Markdown 库彻底替换 + 启动自动抓取与直接持久化 + UI 重排 + 英文补全）
 
@@ -178,14 +192,14 @@ apk_project/
 │   ├── AppCore.java        应用级单例核心与 /api/* 统一路由（跨窗口共享实例与后台任务）
 │   ├── BaseWebActivity.java 各窗口共享的 WebView 容器、JS 桥与 OCS 悬浮窗权限流程
 │   ├── ModuleActivity.java  功能模块窗口基类；ScanActivity / CoursewareActivity / AiSettingsActivity /
-│   │                        ShotActivity / AiHistoryActivity / ExtractHistoryActivity / WrongBookActivity
+│   │                        ShotActivity / WrongBookActivity
 │   ├── OcsActivity.java     刷课全屏模式（未授予悬浮窗权限时的回退）
 │   ├── OcsFloatService.java OCS 圆形悬浮窗 + 前台服务保活 + 可调尺寸/字号面板
-│   ├── AiHistory.java       AI 生成内容缓存与历史（/api/aihist/*）
-│   ├── ModuleHistory.java   各模块操作历史（/api/mh/*）
+│   ├── CacheStore.java      持久化缓存（课程 / 扫描结果 / 课件列表 / 最后课件 / 拍照搜题）
 │   ├── YktLoginActivity.java 雨课堂官方网页登录页（WebView，自动捕获 sessionid）
+│   ├── WrongBook.java      错题本存储与接口（/api/wrongbook/*）
 │   ├── SecretVault.java    敏感信息加密（Android Keystore AES-256-GCM）
-│   └── MainActivity.java   首页窗口（模块入口 / 登录状态 / 最近操作 / 刷课悬浮窗开关）
+│   └── MainActivity.java   首页窗口（模块入口 / 登录状态 / 刷课悬浮窗开关）
 ├── app/src/main/assets/
 │   ├── ui.html / ui.css / ui.js   首页与各模块窗口界面（v1.6 起样式与脚本已拆出）
 │   ├── detail.js                  生成的作业详情页脚本（内联进详情页）
